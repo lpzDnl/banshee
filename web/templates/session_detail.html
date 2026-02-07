@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}BANSHEE — Session {{ session.id[:12] }}{% endblock %}
+{% block page_title %}Session Detail{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+    <a href="/sessions">Sessions</a> / <span class="mono">{{ session.id[:12] }}</span>
+</div>
+
+<div class="detail-grid">
+    <!-- Session Info -->
+    <div class="card">
+        <div class="card-header">
+            <h2>Session Info</h2>
+            <span class="risk-badge {{ session.risk_score|risk_color }} large">
+                Risk: {{ session.risk_score or 0 }}/100
+            </span>
+        </div>
+        <dl class="detail-list">
+            <dt>Session ID</dt>
+            <dd class="mono">{{ session.id }}</dd>
+            <dt>Source IP</dt>
+            <dd class="mono"><a href="/attacker/{{ session.src_ip }}">{{ session.src_ip }}</a></dd>
+            <dt>Location</dt>
+            <dd>
+                {% if session.country %}{{ session.city or '' }}{% if session.city %}, {% endif %}{{ session.country }}{% else %}Unknown{% endif %}
+            </dd>
+            <dt>ISP / Org</dt>
+            <dd>{{ session.isp or '-' }} {% if session.org and session.org != session.isp %}({{ session.org }}){% endif %}</dd>
+            <dt>ASN</dt>
+            <dd class="mono">{{ session.asn or '-' }}</dd>
+            <dt>Start</dt>
+            <dd class="mono">{{ session.start_time or '-' }}</dd>
+            <dt>End</dt>
+            <dd class="mono">{{ session.end_time or 'Active' }}</dd>
+            <dt>Duration</dt>
+            <dd class="mono">{{ session.duration_seconds|duration }}</dd>
+            <dt>SSH Client</dt>
+            <dd class="mono text-sm">{{ session.ssh_version or '-' }}</dd>
+            <dt>HASSH</dt>
+            <dd class="mono text-sm">{{ session.ssh_hassh or '-' }}</dd>
+            <dt>Login</dt>
+            <dd>
+                {% if session.login_success %}
+                <span class="badge badge-warn">Authenticated</span>
+                <span class="mono">{{ session.login_user }}:{{ session.login_pass }}</span>
+                {% else %}
+                <span class="badge badge-neutral">Failed</span>
+                {% endif %}
+            </dd>
+            <dt>Threat Class</dt>
+            <dd>
+                {% if session.threat_class %}
+                {% set badge = threat_badge(session.threat_class) %}
+                <span class="threat-badge" style="--badge-color: {{ badge.color }}">{{ badge.label }}</span>
+                {% else %}—{% endif %}
+            </dd>
+            <dt>Flags</dt>
+            <dd>
+                {% if session.is_tor %}<span class="badge badge-warn">TOR</span>{% endif %}
+                {% if session.is_vpn %}<span class="badge badge-info">VPN</span>{% endif %}
+                {% if session.is_proxy %}<span class="badge badge-info">PROXY</span>{% endif %}
+                {% if session.is_datacenter %}<span class="badge badge-neutral">DC</span>{% endif %}
+                {% if not session.is_tor and not session.is_vpn and not session.is_proxy and not session.is_datacenter %}—{% endif %}
+            </dd>
+        </dl>
+    </div>
+
+    <!-- Analyst Notes -->
+    <div class="card">
+        <div class="card-header">
+            <h2>Analyst Notes</h2>
+        </div>
+        <textarea id="notes" class="notes-input" placeholder="Add analysis notes...">{{ session.notes or '' }}</textarea>
+        <button onclick="saveNotes()" class="btn btn-sm" style="margin-top: 0.5rem;">Save Notes</button>
+    </div>
+</div>
+
+<!-- Credentials Attempted -->
+{% if credentials %}
+<div class="card">
+    <div class="card-header">
+        <h2>Credentials Attempted ({{ credentials|length }})</h2>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr><th>Time</th><th>Username</th><th>Password</th><th>Result</th></tr>
+        </thead>
+        <tbody>
+            {% for c in credentials %}
+            <tr>
+                <td class="mono text-sm">{{ c.timestamp[:19] if c.timestamp else '-' }}</td>
+                <td class="mono">{{ c.username }}</td>
+                <td class="mono">{{ c.password }}</td>
+                <td>
+                    {% if c.success %}
+                    <span class="badge badge-warn">SUCCESS</span>
+                    {% else %}
+                    <span class="badge badge-neutral">FAILED</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<!-- Command Log -->
+{% if commands %}
+<div class="card">
+    <div class="card-header">
+        <h2>Command Log ({{ commands|length }})</h2>
+    </div>
+    <div class="terminal-log">
+        {% for c in commands %}
+        <div class="cmd-line {% if c.is_suspicious %}suspicious{% endif %}">
+            <span class="cmd-time">{{ c.timestamp[11:19] if c.timestamp else '' }}</span>
+            <span class="cmd-category {{ c.category }}">{{ c.category[:4] }}</span>
+            <span class="cmd-prompt">$</span>
+            <span class="cmd-input">{{ c.input }}</span>
+            {% if c.is_suspicious %}<span class="cmd-flag">⚠</span>{% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Captured Files -->
+{% if captures %}
+<div class="card">
+    <div class="card-header">
+        <h2>Captured Files ({{ captures|length }})</h2>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr><th>Time</th><th>Filename</th><th>Size</th><th>SHA256</th><th>Source URL</th><th>VT Score</th></tr>
+        </thead>
+        <tbody>
+            {% for f in captures %}
+            <tr>
+                <td class="mono text-sm">{{ f.timestamp[:19] if f.timestamp else '-' }}</td>
+                <td class="mono">{{ f.filename or '-' }}</td>
+                <td class="mono">{{ f.filesize or '-' }}</td>
+                <td class="mono text-sm">{{ (f.sha256 or '-')[:16] }}{% if f.sha256 %}...{% endif %}</td>
+                <td class="mono text-sm truncate">{{ f.source_url or '-' }}</td>
+                <td>{{ f.vt_score or '-' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function saveNotes() {
+        const notes = document.getElementById('notes').value;
+        await fetch('/api/session/{{ session.id }}/notes', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({notes})
+        });
+    }
+</script>
+{% endblock %}

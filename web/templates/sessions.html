@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}BANSHEE — Sessions{% endblock %}
+{% block page_title %}Sessions{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+    <form class="filter-bar" method="get">
+        <input type="text" name="ip" placeholder="Filter by IP..." value="{{ ip_filter }}" class="input-field">
+        <select name="risk" class="input-field">
+            <option value="">All risk levels</option>
+            <option value="high" {% if risk_filter == 'high' %}selected{% endif %}>High (70+)</option>
+            <option value="medium" {% if risk_filter == 'medium' %}selected{% endif %}>Medium (40-69)</option>
+            <option value="low" {% if risk_filter == 'low' %}selected{% endif %}>Low (0-39)</option>
+        </select>
+        <button type="submit" class="btn btn-sm">Filter</button>
+        {% if ip_filter or risk_filter %}
+        <a href="/sessions" class="btn btn-sm btn-ghost">Clear</a>
+        {% endif %}
+    </form>
+    <span class="result-count">{{ total }} sessions</span>
+</div>
+
+<div class="card">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Source IP</th>
+                <th>Location</th>
+                <th>ISP</th>
+                <th>User</th>
+                <th>Duration</th>
+                <th>Commands</th>
+                <th>Files</th>
+                <th>Risk</th>
+                <th>Class</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in sessions %}
+            <tr class="clickable-row" data-href="/session/{{ s.id }}">
+                <td class="mono text-sm">{{ s.start_time[:16] if s.start_time else '-' }}</td>
+                <td class="mono"><a href="/attacker/{{ s.src_ip }}">{{ s.src_ip }}</a></td>
+                <td>
+                    {% if s.country_code %}{{ s.country_code }}{% endif %}
+                    {% if s.city %}<span class="text-muted">{{ s.city }}</span>{% endif %}
+                </td>
+                <td class="text-sm truncate" title="{{ s.isp }}">{{ (s.isp or '-')[:25] }}</td>
+                <td class="mono">{{ s.login_user or '-' }}</td>
+                <td class="mono">{{ s.duration_seconds|duration }}</td>
+                <td class="mono">{{ s.command_count or 0 }}</td>
+                <td class="mono">{{ s.files_downloaded or 0 }}</td>
+                <td><span class="risk-badge {{ s.risk_score|risk_color }}">{{ s.risk_score or 0 }}</span></td>
+                <td>
+                    {% if s.threat_class %}
+                    {% set badge = threat_badge(s.threat_class) %}
+                    <span class="threat-badge" style="--badge-color: {{ badge.color }}">{{ badge.label }}</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if total_pages > 1 %}
+<div class="pagination">
+    {% if page > 1 %}<a href="?page={{ page-1 }}&ip={{ ip_filter }}&risk={{ risk_filter }}" class="btn btn-sm">← Prev</a>{% endif %}
+    <span class="page-info">Page {{ page }} of {{ total_pages }}</span>
+    {% if page < total_pages %}<a href="?page={{ page+1 }}&ip={{ ip_filter }}&risk={{ risk_filter }}" class="btn btn-sm">Next →</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.querySelectorAll('.clickable-row').forEach(row => {
+        row.addEventListener('click', e => {
+            if (e.target.tagName !== 'A') window.location = row.dataset.href;
+        });
+    });
+</script>
+{% endblock %}

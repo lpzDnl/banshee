@@ -1,0 +1,74 @@
+services:
+  cowrie:
+    build:
+      context: ./cowrie
+      dockerfile: Dockerfile
+    container_name: banshee-cowrie
+    restart: "no"  # Manual control only — no auto-restart
+    ports:
+      - "22:2222"  # Public port 22 → Cowrie's internal 2222
+    volumes:
+      - ./data/cowrie-logs:/cowrie/var/log/cowrie
+      - ./data/tty:/cowrie/var/lib/cowrie/tty
+      - ./data/quarantine:/cowrie/var/lib/cowrie/downloads
+      - ./cowrie/userdb.txt:/cowrie/etc/userdb.txt:ro
+      - ./cowrie/honeyfs:/cowrie/honeyfs:ro
+      - ./cowrie/cowrie.cfg:/cowrie/cowrie.cfg:ro
+      - ./cowrie/txtcmds:/cowrie/txtcmds:ro
+    networks:
+      - banshee-internal
+    mem_limit: 256m
+    cpus: 0.5
+    read_only: false
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - SETUID
+      - SETGID
+      - CHOWN
+      - DAC_OVERRIDE
+    environment:
+      - COWRIE_OUTPUT_JSON=true
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: banshee-web
+    restart: "no"
+    ports:
+      - "8444:8444"  # Dashboard — firewall to WireGuard only
+    volumes:
+      - ./data:/data
+      - ./.env:/app/.env:ro
+    networks:
+      - banshee-internal
+    mem_limit: 128m
+    cpus: 0.5
+    depends_on:
+      - cowrie
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  banshee-internal:
+    driver: bridge
+    internal: false  # Web needs outbound for threat intel lookups
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

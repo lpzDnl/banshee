@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}BANSHEE — Attackers{% endblock %}
+{% block page_title %}Attacker Profiles{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+    <div class="sort-controls">
+        Sort:
+        <a href="?sort=last_seen&order=desc" class="btn btn-sm {% if sort == 'last_seen' %}active{% endif %}">Recent</a>
+        <a href="?sort=session_count&order=desc" class="btn btn-sm {% if sort == 'session_count' %}active{% endif %}">Most Active</a>
+        <a href="?sort=abuse_score&order=desc" class="btn btn-sm {% if sort == 'abuse_score' %}active{% endif %}">Abuse Score</a>
+    </div>
+    <span class="result-count">{{ attackers|length }} attackers</span>
+</div>
+
+<div class="card">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>IP Address</th>
+                <th>Location</th>
+                <th>ISP</th>
+                <th>Sessions</th>
+                <th>First Seen</th>
+                <th>Last Seen</th>
+                <th>Abuse</th>
+                <th>Class</th>
+                <th>Flags</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for a in attackers %}
+            <tr class="clickable-row" data-href="/attacker/{{ a.ip }}">
+                <td class="mono">{{ a.ip }}</td>
+                <td>
+                    {{ a.country_code or '' }}
+                    {% if a.city %}<span class="text-muted">{{ a.city }}</span>{% endif %}
+                </td>
+                <td class="text-sm truncate" title="{{ a.isp }}">{{ (a.isp or '-')[:30] }}</td>
+                <td class="mono">{{ a.session_count or 0 }}</td>
+                <td class="mono text-sm">{{ a.first_seen[:10] if a.first_seen else '-' }}</td>
+                <td class="mono text-sm">{{ a.last_seen[:10] if a.last_seen else '-' }}</td>
+                <td>
+                    {% if a.abuse_score is not none %}
+                    <span class="risk-badge {% if a.abuse_score >= 70 %}critical{% elif a.abuse_score >= 40 %}medium{% else %}low{% endif %}">
+                        {{ a.abuse_score }}%
+                    </span>
+                    {% else %}—{% endif %}
+                </td>
+                <td>
+                    {% set badge = threat_badge(a.threat_class or 'unknown') %}
+                    <span class="threat-badge" style="--badge-color: {{ badge.color }}">{{ badge.label }}</span>
+                </td>
+                <td class="text-sm">
+                    {% if a.is_tor %}🧅{% endif %}
+                    {% if a.is_vpn %}🔒{% endif %}
+                    {% if a.is_proxy %}🔄{% endif %}
+                    {% if a.is_datacenter %}🏢{% endif %}
+                    {% if a.is_known_scanner %}📡{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            {% if not attackers %}
+            <tr><td colspan="9" class="empty-state">No attackers recorded yet.</td></tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.querySelectorAll('.clickable-row').forEach(row => {
+        row.addEventListener('click', e => {
+            if (e.target.tagName !== 'A') window.location = row.dataset.href;
+        });
+    });
+</script>
+{% endblock %}

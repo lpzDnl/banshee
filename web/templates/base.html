@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}BANSHEE{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <span class="logo-icon">👻</span>
+                <div class="logo-text">
+                    <span class="logo-name">BANSHEE</span>
+                    <span class="logo-sub">Threat Intelligence</span>
+                </div>
+            </div>
+        </div>
+        <div class="nav-links">
+            <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">
+                <span class="nav-icon">◉</span> Operations
+            </a>
+            <a href="/sessions" class="nav-link {% if '/sessions' in request.path and '/session/' not in request.path %}active{% endif %}">
+                <span class="nav-icon">▤</span> Sessions
+            </a>
+            <a href="/attackers" class="nav-link {% if '/attackers' in request.path or '/attacker/' in request.path %}active{% endif %}">
+                <span class="nav-icon">⦿</span> Attackers
+            </a>
+            <a href="/credentials" class="nav-link {% if '/credentials' in request.path %}active{% endif %}">
+                <span class="nav-icon">⚿</span> Credentials
+            </a>
+            <a href="/captures" class="nav-link {% if '/captures' in request.path %}active{% endif %}">
+                <span class="nav-icon">⧉</span> Captures
+            </a>
+            <a href="/analytics" class="nav-link {% if '/analytics' in request.path %}active{% endif %}">
+                <span class="nav-icon">◈</span> Analytics
+            </a>
+        </div>
+        <div class="sidebar-footer">
+            <div class="status-indicator" id="status-dot">
+                <span class="dot active"></span>
+                <span class="status-text">Monitoring</span>
+            </div>
+            <div class="version">v0.1</div>
+        </div>
+    </nav>
+
+    <main class="content">
+        <header class="topbar">
+            <h1 class="page-title">{% block page_title %}Dashboard{% endblock %}</h1>
+            <div class="topbar-right">
+                <div class="live-stats" id="live-stats">
+                    <span class="stat-pill" id="active-count" title="Active sessions">
+                        <span class="pulse-dot"></span>
+                        <span id="active-num">0</span> live
+                    </span>
+                    <span class="stat-pill" id="today-count" title="Sessions today">
+                        <span id="today-num">0</span> today
+                    </span>
+                </div>
+                <span class="timestamp" id="clock"></span>
+            </div>
+        </header>
+
+        <div class="page-content">
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <script>
+        // Live clock
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').textContent =
+                now.toISOString().replace('T', ' ').substring(0, 19) + ' UTC';
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Live stats polling
+        async function updateStats() {
+            try {
+                const resp = await fetch('/api/stats');
+                const data = await resp.json();
+                document.getElementById('active-num').textContent = data.active_sessions;
+                document.getElementById('today-num').textContent = data.today_sessions;
+
+                const dot = document.querySelector('.dot');
+                dot.className = data.active_sessions > 0 ? 'dot alert' : 'dot active';
+            } catch(e) {}
+        }
+        setInterval(updateStats, 10000);
+        updateStats();
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

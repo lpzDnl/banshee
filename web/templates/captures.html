@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}BANSHEE — Captures{% endblock %}
+{% block page_title %}Malware Lab{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h2>Captured Files</h2>
+        <span class="result-count">{{ captures|length }} files</span>
+    </div>
+    {% if captures %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Source IP</th>
+                <th>Origin</th>
+                <th>Filename</th>
+                <th>Size</th>
+                <th>SHA256</th>
+                <th>Source URL</th>
+                <th>VT Score</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for f in captures %}
+            <tr>
+                <td class="mono text-sm">{{ f.timestamp[:16] if f.timestamp else '-' }}</td>
+                <td class="mono"><a href="/attacker/{{ f.src_ip }}">{{ f.src_ip }}</a></td>
+                <td>{{ f.country or '-' }}</td>
+                <td class="mono">{{ f.filename or '-' }}</td>
+                <td class="mono">{{ f.filesize or '-' }}</td>
+                <td class="mono text-sm" title="{{ f.sha256 }}">{{ (f.sha256 or '-')[:20] }}{% if f.sha256 %}...{% endif %}</td>
+                <td class="mono text-sm truncate" title="{{ f.source_url }}">{{ (f.source_url or '-')[:40] }}</td>
+                <td>
+                    {% if f.vt_score %}
+                    <span class="risk-badge {% if '0/' in f.vt_score %}low{% else %}critical{% endif %}">{{ f.vt_score }}</span>
+                    {% else %}
+                    <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state-large">
+        <div class="empty-icon">📦</div>
+        <p>No files captured yet.</p>
+        <p class="text-muted">When attackers download or upload files in the honeypot, they'll appear here.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

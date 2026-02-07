@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}BANSHEE — Operations{% endblock %}
+{% block page_title %}Operations Center{% endblock %}
+
+{% block content %}
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.total_sessions }}</div>
+        <div class="stat-label">Total Sessions</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.unique_attackers }}</div>
+        <div class="stat-label">Unique Attackers</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.sessions_24h }}</div>
+        <div class="stat-label">Last 24h</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.sessions_7d }}</div>
+        <div class="stat-label">Last 7 Days</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.total_commands }}</div>
+        <div class="stat-label">Commands Logged</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.total_captures }}</div>
+        <div class="stat-label">Files Captured</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.avg_duration }}s</div>
+        <div class="stat-label">Avg Duration</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.total_cred_attempts }}</div>
+        <div class="stat-label">Credential Attempts</div>
+    </div>
+</div>
+
+<div class="grid-2col">
+    <!-- Recent Sessions -->
+    <div class="card">
+        <div class="card-header">
+            <h2>Recent Sessions</h2>
+            <a href="/sessions" class="link-subtle">View all →</a>
+        </div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>IP</th>
+                    <th>Location</th>
+                    <th>Duration</th>
+                    <th>Cmds</th>
+                    <th>Risk</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in stats.recent_sessions %}
+                <tr class="clickable-row" data-href="/session/{{ s.id }}">
+                    <td class="mono">{{ s.start_time[:16] if s.start_time else '-' }}</td>
+                    <td class="mono"><a href="/attacker/{{ s.src_ip }}">{{ s.src_ip }}</a></td>
+                    <td>
+                        {% if s.country_code %}
+                            <span title="{{ s.country }}">{{ s.country_code }}</span>
+                            {% if s.city %}<span class="text-muted"> {{ s.city }}</span>{% endif %}
+                        {% else %}
+                            <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="mono">{{ s.duration_seconds|duration }}</td>
+                    <td class="mono">{{ s.command_count or 0 }}</td>
+                    <td>
+                        <span class="risk-badge {{ s.risk_score|risk_color }}">
+                            {{ s.risk_score or 0 }}
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% if not stats.recent_sessions %}
+                <tr><td colspan="6" class="empty-state">No sessions recorded yet. Waiting for intruders...</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Side panels -->
+    <div class="side-stack">
+        <!-- Top Countries -->
+        <div class="card">
+            <div class="card-header">
+                <h2>Top Attack Origins</h2>
+            </div>
+            <div class="bar-chart">
+                {% for c in stats.top_countries %}
+                <div class="bar-row">
+                    <span class="bar-label">
+                        {{ c.country_code or '??' }} {{ c.country or 'Unknown' }}
+                    </span>
+                    <div class="bar-track">
+                        <div class="bar-fill" style="width: {{ (c.sessions / (stats.top_countries[0].sessions or 1)) * 100 }}%"></div>
+                    </div>
+                    <span class="bar-value">{{ c.sessions }}</span>
+                </div>
+                {% endfor %}
+                {% if not stats.top_countries %}
+                <div class="empty-state">No data yet</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Top Usernames -->
+        <div class="card">
+            <div class="card-header">
+                <h2>Targeted Usernames</h2>
+                <a href="/credentials" class="link-subtle">View all →</a>
+            </div>
+            <div class="bar-chart">
+                {% for u in stats.top_usernames %}
+                <div class="bar-row">
+                    <span class="bar-label mono">{{ u.username }}</span>
+                    <div class="bar-track">
+                        <div class="bar-fill" style="width: {{ (u.attempts / (stats.top_usernames[0].attempts or 1)) * 100 }}%"></div>
+                    </div>
+                    <span class="bar-value">{{ u.attempts }}</span>
+                </div>
+                {% endfor %}
+                {% if not stats.top_usernames %}
+                <div class="empty-state">No data yet</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Hourly Distribution -->
+        <div class="card">
+            <div class="card-header">
+                <h2>Activity by Hour (7d)</h2>
+            </div>
+            <div class="hour-chart">
+                {% set max_hour = stats.hourly_distribution|map(attribute='count')|max if stats.hourly_distribution else 1 %}
+                {% for h in stats.hourly_distribution %}
+                <div class="hour-bar" title="{{ h.hour }}:00 — {{ h.count }} sessions">
+                    <div class="hour-fill" style="height: {{ (h.count / (max_hour or 1)) * 100 }}%"></div>
+                    <span class="hour-label">{{ h.hour }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.querySelectorAll('.clickable-row').forEach(row => {
+        row.addEventListener('click', e => {
+            if (e.target.tagName !== 'A') {
+                window.location = row.dataset.href;
+            }
+        });
+    });
+</script>
+{% endblock %}

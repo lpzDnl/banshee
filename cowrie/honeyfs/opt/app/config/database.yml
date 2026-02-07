@@ -1,0 +1,20 @@
+production:
+  adapter: postgresql
+  host: 10.0.0.12
+  port: 5432
+  database: appdb
+  username: admin
+  password: Pr0duct!0n_2024#Secure
+  pool: 25
+  timeout: 5000
+  ssl: true
+
+staging:
+  adapter: postgresql
+  host: 10.0.0.13
+  port: 5432
+  database: appdb_staging
+  username: staging_user
+  password: St4g1ng_T3st!
+  pool: 10
+  timeout: 5000

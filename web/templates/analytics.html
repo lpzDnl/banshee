@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}BANSHEE — Analytics{% endblock %}
+{% block page_title %}Analytics{% endblock %}
+
+{% block content %}
+<!-- Daily activity chart -->
+<div class="card">
+    <div class="card-header"><h2>Sessions Per Day (30d)</h2></div>
+    <div class="daily-chart" id="daily-chart">
+        {% if daily %}
+        {% set max_day = daily|map(attribute='count')|max %}
+        {% for d in daily %}
+        <div class="day-col" title="{{ d.day }}: {{ d.count }} sessions">
+            <div class="day-bar" style="height: {{ (d.count / (max_day or 1)) * 100 }}%">
+                <span class="day-value">{{ d.count }}</span>
+            </div>
+            <span class="day-label">{{ d.day[5:] if d.day else "?" }}</span>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="empty-state">No data yet</div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="grid-2col">
+    <!-- Command Categories -->
+    <div class="card">
+        <div class="card-header"><h2>Command Categories</h2></div>
+        <div class="bar-chart">
+            {% for c in categories %}
+            <div class="bar-row">
+                <span class="bar-label">
+                    <span class="cmd-category {{ c.category }}">{{ c.category }}</span>
+                </span>
+                <div class="bar-track">
+                    <div class="bar-fill cat-{{ c.category }}" style="width: {{ (c.count / (categories[0].count or 1)) * 100 }}%"></div>
+                </div>
+                <span class="bar-value">{{ c.count }}</span>
+            </div>
+            {% endfor %}
+            {% if not categories %}
+            <div class="empty-state">No commands yet</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Top Countries -->
+    <div class="card">
+        <div class="card-header"><h2>Attack Origins</h2></div>
+        <table class="data-table">
+            <thead>
+                <tr><th>Country</th><th>Sessions</th><th>Unique IPs</th></tr>
+            </thead>
+            <tbody>
+                {% for c in countries %}
+                <tr>
+                    <td>{{ c.country_code or '??' }} {{ c.country }}</td>
+                    <td class="mono">{{ c.sessions }}</td>
+                    <td class="mono">{{ c.unique_ips }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Top ISPs -->
+<div class="card">
+    <div class="card-header"><h2>Top ISPs</h2></div>
+    <div class="bar-chart">
+        {% for i in isps %}
+        <div class="bar-row">
+            <span class="bar-label text-sm">{{ i.isp[:40] }}</span>
+            <div class="bar-track">
+                <div class="bar-fill" style="width: {{ (i.sessions / (isps[0].sessions or 1)) * 100 }}%"></div>
+            </div>
+            <span class="bar-value">{{ i.sessions }} ({{ i.unique_ips }} IPs)</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

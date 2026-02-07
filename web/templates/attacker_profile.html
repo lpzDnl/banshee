@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}BANSHEE — {{ attacker.ip }}{% endblock %}
+{% block page_title %}Attacker Profile{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+    <a href="/attackers">Attackers</a> / <span class="mono">{{ attacker.ip }}</span>
+</div>
+
+<div class="detail-grid">
+    <div class="card">
+        <div class="card-header">
+            <h2>{{ attacker.ip }}</h2>
+            {% set badge = threat_badge(attacker.threat_class or 'unknown') %}
+            <span class="threat-badge large" style="--badge-color: {{ badge.color }}">{{ badge.label }}</span>
+        </div>
+        <dl class="detail-list">
+            <dt>Location</dt>
+            <dd>{{ attacker.city or '' }}{% if attacker.city and attacker.country %}, {% endif %}{{ attacker.country or 'Unknown' }}</dd>
+            <dt>ISP</dt>
+            <dd>{{ attacker.isp or '-' }}</dd>
+            <dt>Organization</dt>
+            <dd>{{ attacker.org or '-' }}</dd>
+            <dt>ASN</dt>
+            <dd class="mono">{{ attacker.asn or '-' }}</dd>
+            <dt>First Seen</dt>
+            <dd class="mono">{{ attacker.first_seen or '-' }}</dd>
+            <dt>Last Seen</dt>
+            <dd class="mono">{{ attacker.last_seen or '-' }}</dd>
+            <dt>Total Sessions</dt>
+            <dd class="mono">{{ attacker.session_count or 0 }}</dd>
+            <dt>Abuse Score</dt>
+            <dd>
+                {% if attacker.abuse_score is not none %}
+                <span class="risk-badge {% if attacker.abuse_score >= 70 %}critical{% elif attacker.abuse_score >= 40 %}medium{% else %}low{% endif %}">
+                    {{ attacker.abuse_score }}%
+                </span>
+                ({{ attacker.abuse_reports or 0 }} reports)
+                {% else %}Not enriched{% endif %}
+            </dd>
+            <dt>GreyNoise</dt>
+            <dd>
+                {{ attacker.greynoise_classification or '-' }}
+                {% if attacker.greynoise_name %} — {{ attacker.greynoise_name }}{% endif %}
+            </dd>
+            <dt>Flags</dt>
+            <dd>
+                {% if attacker.is_tor %}<span class="badge badge-warn">TOR</span>{% endif %}
+                {% if attacker.is_vpn %}<span class="badge badge-info">VPN</span>{% endif %}
+                {% if attacker.is_proxy %}<span class="badge badge-info">PROXY</span>{% endif %}
+                {% if attacker.is_datacenter %}<span class="badge badge-neutral">DATACENTER</span>{% endif %}
+                {% if attacker.is_known_scanner %}<span class="badge badge-warn">KNOWN SCANNER</span>{% endif %}
+            </dd>
+        </dl>
+        <button onclick="reEnrich()" class="btn btn-sm" style="margin-top: 1rem;">Re-enrich IP</button>
+    </div>
+
+    <!-- Command Frequency -->
+    <div class="card">
+        <div class="card-header"><h2>Top Commands</h2></div>
+        <div class="bar-chart">
+            {% for c in command_frequency[:15] %}
+            <div class="bar-row">
+                <span class="bar-label mono text-sm">{{ c.input[:40] }}</span>
+                <div class="bar-track">
+                    <div class="bar-fill" style="width: {{ (c.count / (command_frequency[0].count or 1)) * 100 }}%"></div>
+                </div>
+                <span class="bar-value">{{ c.count }}</span>
+            </div>
+            {% endfor %}
+            {% if not command_frequency %}
+            <div class="empty-state">No commands recorded</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Sessions from this IP -->
+<div class="card">
+    <div class="card-header">
+        <h2>Sessions ({{ sessions|length }})</h2>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Duration</th>
+                <th>User</th>
+                <th>Commands</th>
+                <th>Files</th>
+                <th>Risk</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in sessions %}
+            <tr class="clickable-row" data-href="/session/{{ s.id }}">
+                <td class="mono text-sm">{{ s.start_time[:16] if s.start_time else '-' }}</td>
+                <td class="mono">{{ s.duration_seconds|duration }}</td>
+                <td class="mono">{{ s.login_user or '-' }}</td>
+                <td class="mono">{{ s.command_count or 0 }}</td>
+                <td class="mono">{{ s.files_downloaded or 0 }}</td>
+                <td><span class="risk-badge {{ s.risk_score|risk_color }}">{{ s.risk_score or 0 }}</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Credentials used -->
+{% if credentials %}
+<div class="card">
+    <div class="card-header"><h2>Credentials Used</h2></div>
+    <table class="data-table">
+        <thead><tr><th>Username</th><th>Password</th><th>Result</th></tr></thead>
+        <tbody>
+            {% for c in credentials %}
+            <tr>
+                <td class="mono">{{ c.username }}</td>
+                <td class="mono">{{ c.password }}</td>
+                <td>{% if c.success %}<span class="badge badge-warn">OK</span>{% else %}<span class="badge badge-neutral">FAIL</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.querySelectorAll('.clickable-row').forEach(row => {
+        row.addEventListener('click', e => {
+            if (e.target.tagName !== 'A') window.location = row.dataset.href;
+        });
+    });
+
+    async function reEnrich() {
+        const resp = await fetch('/api/enrich/{{ attacker.ip }}', {method: 'POST'});
+        if (resp.ok) location.reload();
+    }
+</script>
+{% endblock %}

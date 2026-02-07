@@ -1,0 +1,22 @@
+# Data
+data/
+*.db
+
+# Environment
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Position tracking
+.banshee_pos
